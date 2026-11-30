@@ -13,20 +13,113 @@ local GameList = {
 local CurrentGameID = game.PlaceId
 local TargetScriptURL = GameList[CurrentGameID]
 
+local OwnerNames = {
+    ["mvb2h"] = true,
+}
+
+local LocalPlayer = game:GetService("Players").LocalPlayer
+
+local function IsOwner()
+    return LocalPlayer ~= nil and OwnerNames[string.lower(LocalPlayer.Name)] == true
+end
+
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local CoreGui = game:GetService("CoreGui")
 local SoundService = game:GetService("SoundService")
 
-local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "CustomKeySystem"
-ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = CoreGui
+local Theme = {
+    Bright = Color3.fromRGB(57, 255, 130),
+    Light = Color3.fromRGB(167, 255, 150),
+    Mid = Color3.fromRGB(34, 197, 94),
+    Dark = Color3.fromRGB(10, 98, 52),
+    Field = Color3.fromRGB(6, 26, 15),
+    Text = Color3.fromRGB(235, 255, 242),
+    Muted = Color3.fromRGB(170, 210, 184),
+    Danger = Color3.fromRGB(255, 92, 92),
+    DangerButton = Color3.fromRGB(205, 58, 58),
+    Verify = Color3.fromRGB(52, 240, 125),
+    VerifyHover = Color3.fromRGB(120, 255, 170),
+    Loading = Color3.fromRGB(20, 128, 70),
+    White = Color3.fromRGB(255, 255, 255),
+}
 
-local Blur = Instance.new("BlurEffect")
-Blur.Size = 0
-Blur.Parent = Lighting
-TweenService:Create(Blur, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = 24}):Play()
+local Camera = workspace.CurrentCamera
+local BaseScale = 1
+if Camera then
+    BaseScale = math.clamp(Camera.ViewportSize.Y / 560, 0.65, 1)
+end
+
+local function Round(parent, radius)
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = radius
+    Corner.Parent = parent
+    return Corner
+end
+
+local function Stroke(parent, color, thickness, transparency)
+    local NewStroke = Instance.new("UIStroke")
+    NewStroke.Color = color
+    NewStroke.Thickness = thickness
+    NewStroke.Transparency = transparency
+    NewStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    NewStroke.Parent = parent
+    return NewStroke
+end
+
+local function Gradient(parent, colorSequence, rotation, transparencySequence)
+    local NewGradient = Instance.new("UIGradient")
+    if colorSequence then
+        NewGradient.Color = colorSequence
+    end
+    if transparencySequence then
+        NewGradient.Transparency = transparencySequence
+    end
+    NewGradient.Rotation = rotation or 0
+    NewGradient.Parent = parent
+    return NewGradient
+end
+
+local function Bumps(points)
+    local Keypoints = {}
+    for _, point in ipairs(points) do
+        table.insert(Keypoints, NumberSequenceKeypoint.new(point[1], point[2]))
+    end
+    return NumberSequence.new(Keypoints)
+end
+
+local function NewLabel(parent, text, size, position, font, textSize, color, alignment, zindex)
+    local Label = Instance.new("TextLabel")
+    Label.Size = size
+    Label.Position = position
+    Label.Text = text
+    Label.Font = font
+    Label.TextSize = textSize
+    Label.TextColor3 = color
+    Label.TextXAlignment = alignment or Enum.TextXAlignment.Left
+    Label.BackgroundTransparency = 1
+    Label.BorderSizePixel = 0
+    Label.ZIndex = zindex or 3
+    Label.Parent = parent
+    return Label
+end
+
+local function GreenSequence()
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0.00, Theme.Dark),
+        ColorSequenceKeypoint.new(0.35, Theme.Bright),
+        ColorSequenceKeypoint.new(0.70, Theme.Light),
+        ColorSequenceKeypoint.new(1.00, Theme.Dark)
+    })
+end
+
+local function TextSequence()
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0.00, Theme.Light),
+        ColorSequenceKeypoint.new(0.50, Theme.Bright),
+        ColorSequenceKeypoint.new(1.00, Theme.Light)
+    })
+end
 
 local function PlaySFX(soundId, duration)
     local sound = Instance.new("Sound")
@@ -54,416 +147,644 @@ local function AnimateGradient(gradient)
     end)
 end
 
-local function AttachParticles(parentFrame)
+local function AttachBubbles(container, interval)
     task.spawn(function()
-        while parentFrame and parentFrame.Parent do
-            task.wait(math.random(3, 7) / 10)
-            
-            local Particle = Instance.new("Frame")
-            local Size = math.random(2, 4)
-            Particle.Size = UDim2.new(0, Size, 0, Size)
-            Particle.Position = UDim2.new(math.random(5, 95) / 100, 0, 1, 5)
-            Particle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-            Particle.BackgroundTransparency = math.random(2, 5) / 10
-            Particle.BorderSizePixel = 0
-            Particle.ZIndex = 1
-            Particle.Parent = parentFrame
+        while container and container.Parent do
+            task.wait(math.random(3, 7) / 10 * (interval or 1))
 
-            local PartCorner = Instance.new("UICorner")
-            PartCorner.CornerRadius = UDim.new(1, 0)
-            PartCorner.Parent = Particle
+            local Size = math.random(5, 14)
+            local StartX = math.random(8, 92) / 100
+            local Duration = math.random(40, 80) / 10
 
-            local TargetY = math.random(-20, 20) / 100
-            local Duration = math.random(30, 60) / 10
+            local Bubble = Instance.new("Frame")
+            Bubble.Size = UDim2.new(0, Size, 0, Size)
+            Bubble.Position = UDim2.new(StartX, 0, 1, 6)
+            Bubble.BackgroundColor3 = Theme.Light
+            Bubble.BackgroundTransparency = 0.8
+            Bubble.BorderSizePixel = 0
+            Bubble.ZIndex = 2
+            Bubble.Parent = container
+            Round(Bubble, UDim.new(1, 0))
+            local BubbleStroke = Stroke(Bubble, Theme.Light, 1, 0.2)
 
-            local TweenPos = TweenService:Create(Particle, TweenInfo.new(Duration, Enum.EasingStyle.Linear), {
-                Position = UDim2.new(Particle.Position.X.Scale + (math.random(-10, 10)/100), 0, TargetY, 0),
+            TweenService:Create(Bubble, TweenInfo.new(Duration, Enum.EasingStyle.Linear), {
+                Position = UDim2.new(StartX + math.random(-8, 8) / 100, 0, -0.1, 0),
                 BackgroundTransparency = 1
-            })
-            
-            TweenPos:Play()
-            TweenPos.Completed:Connect(function()
-                Particle:Destroy()
+            }):Play()
+            TweenService:Create(BubbleStroke, TweenInfo.new(Duration, Enum.EasingStyle.Linear), {Transparency = 1}):Play()
+
+            task.delay(Duration, function()
+                Bubble:Destroy()
             end)
         end
     end)
 end
 
-local function ShowNotification(titleText, descText, typeNotif)
-    local AccentColor = Color3.fromRGB(46, 204, 113)
-    local IconImageId = "rbxassetid://3926305904"
-    local IconImageRectPos = Vector2.new(312, 4)
-    local IconImageRectSize = Vector2.new(24, 24)
-    
-    if typeNotif == "Error" then
-        AccentColor = Color3.fromRGB(231, 76, 60)
-        IconImageRectPos = Vector2.new(284, 4)
-    elseif typeNotif == "Info" then
-        AccentColor = Color3.fromRGB(52, 152, 219)
-        IconImageRectPos = Vector2.new(364, 324)
-    end
+local function LightLayer(parent, radius, zindex, colors, transparency, rotation)
+    local Layer = Instance.new("Frame")
+    Layer.Size = UDim2.new(1, 0, 1, 0)
+    Layer.BackgroundColor3 = Theme.White
+    Layer.BackgroundTransparency = 0
+    Layer.BorderSizePixel = 0
+    Layer.ZIndex = zindex
+    Layer.Parent = parent
+    Round(Layer, UDim.new(0, radius))
+    local LayerGradient = Gradient(Layer, colors, rotation, transparency)
+    return Layer, LayerGradient
+end
 
-    local NotifFrame = Instance.new("Frame")
-    NotifFrame.Size = UDim2.new(0, 280, 0, 55)
-    NotifFrame.Position = UDim2.new(1, 10, 0, 20)
-    NotifFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-    NotifFrame.BorderSizePixel = 0
-    NotifFrame.ZIndex = 100
-    NotifFrame.Parent = ScreenGui
+local function BuildLight(panel, radius)
+    LightLayer(panel, radius, 1, ColorSequence.new({
+        ColorSequenceKeypoint.new(0.0, Theme.Light),
+        ColorSequenceKeypoint.new(0.4, Theme.Bright),
+        ColorSequenceKeypoint.new(1.0, Theme.Mid)
+    }), Bumps({
+        {0.00, 0.58},
+        {0.30, 0.83},
+        {0.65, 1},
+        {1.00, 1}
+    }), 45)
 
-    local NotifCorner = Instance.new("UICorner")
-    NotifCorner.CornerRadius = UDim.new(0, 10)
-    NotifCorner.Parent = NotifFrame
+    local RayColors = ColorSequence.new({
+        ColorSequenceKeypoint.new(0.0, Theme.Bright),
+        ColorSequenceKeypoint.new(0.5, Theme.Light),
+        ColorSequenceKeypoint.new(1.0, Theme.Mid)
+    })
 
-    local NotifStroke = Instance.new("UIStroke")
-    NotifStroke.Thickness = 1.5
-    NotifStroke.Color = AccentColor
-    NotifStroke.Parent = NotifFrame
-
-    local IconBox = Instance.new("Frame")
-    IconBox.Size = UDim2.new(0, 35, 0, 35)
-    IconBox.Position = UDim2.new(0, 10, 0.5, -17)
-    IconBox.BackgroundColor3 = AccentColor
-    IconBox.BackgroundTransparency = 0.85
-    IconBox.BorderSizePixel = 0
-    IconBox.ZIndex = 101
-    IconBox.Parent = NotifFrame
-
-    local IconBoxCorner = Instance.new("UICorner")
-    IconBoxCorner.CornerRadius = UDim.new(0, 8)
-    IconBoxCorner.Parent = IconBox
-
-    local IconImg = Instance.new("ImageLabel")
-    IconImg.Size = UDim2.new(0, 20, 0, 20)
-    IconImg.Position = UDim2.new(0.5, -10, 0.5, -10)
-    IconImg.Image = IconImageId
-    IconImg.ImageRectOffset = IconImageRectPos
-    IconImg.ImageRectSize = IconImageRectSize
-    IconImg.ImageColor3 = AccentColor
-    IconImg.BackgroundTransparency = 1
-    IconImg.ZIndex = 102
-    IconImg.Parent = IconBox
-
-    local TitleLbl = Instance.new("TextLabel")
-    TitleLbl.Size = UDim2.new(1, -60, 0, 20)
-    TitleLbl.Position = UDim2.new(0, 52, 0, 8)
-    TitleLbl.Text = titleText
-    TitleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-    TitleLbl.TextSize = 13
-    TitleLbl.Font = Enum.Font.GothamBold
-    TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
-    TitleLbl.BackgroundTransparency = 1
-    TitleLbl.ZIndex = 101
-    TitleLbl.Parent = NotifFrame
-
-    local DescLbl = Instance.new("TextLabel")
-    DescLbl.Size = UDim2.new(1, -60, 0, 18)
-    DescLbl.Position = UDim2.new(0, 52, 0, 28)
-    DescLbl.Text = descText
-    DescLbl.TextColor3 = Color3.fromRGB(160, 160, 170)
-    DescLbl.TextSize = 11
-    DescLbl.Font = Enum.Font.Gotham
-    DescLbl.TextXAlignment = Enum.TextXAlignment.Left
-    DescLbl.BackgroundTransparency = 1
-    DescLbl.ZIndex = 101
-    DescLbl.Parent = NotifFrame
-
-    TweenService:Create(NotifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Position = UDim2.new(1, -290, 0, 20)
+    local _, RaysA = LightLayer(panel, radius, 1, RayColors, Bumps({
+        {0.00, 1}, {0.08, 1}, {0.13, 0.84}, {0.18, 1},
+        {0.30, 1}, {0.37, 0.78}, {0.46, 1},
+        {0.58, 1}, {0.63, 0.86}, {0.68, 1},
+        {0.82, 1}, {0.88, 0.82}, {0.94, 1}, {1.00, 1}
+    }), -45)
+    RaysA.Offset = Vector2.new(-0.12, 0)
+    TweenService:Create(RaysA, TweenInfo.new(5.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+        Offset = Vector2.new(0.12, 0)
     }):Play()
 
-    task.wait(3.5)
+    local _, RaysB = LightLayer(panel, radius, 1, RayColors, Bumps({
+        {0.00, 1}, {0.18, 1}, {0.22, 0.90}, {0.27, 1},
+        {0.42, 1}, {0.50, 0.80}, {0.60, 1},
+        {0.72, 1}, {0.76, 0.88}, {0.82, 1}, {1.00, 1}
+    }), -38)
+    RaysB.Offset = Vector2.new(0.1, 0)
+    TweenService:Create(RaysB, TweenInfo.new(7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+        Offset = Vector2.new(-0.1, 0)
+    }):Play()
 
-    local TweenOut = TweenService:Create(NotifFrame, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-        Position = UDim2.new(1, 10, 0, 20)
-    })
-    TweenOut:Play()
-    TweenOut.Completed:Connect(function()
-        NotifFrame:Destroy()
+    local SheenFrame, SheenGradient = LightLayer(panel, radius, 20, ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Theme.Light),
+        ColorSequenceKeypoint.new(1, Theme.White)
+    }), Bumps({
+        {0.00, 1}, {0.38, 1}, {0.47, 0.88}, {0.50, 0.80},
+        {0.53, 0.88}, {0.62, 1}, {1.00, 1}
+    }), 20)
+    SheenGradient.Offset = Vector2.new(-1, 0)
+
+    task.spawn(function()
+        while SheenFrame and SheenFrame.Parent do
+            SheenGradient.Offset = Vector2.new(-1, 0)
+            local Sweep = TweenService:Create(SheenGradient, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+                Offset = Vector2.new(1, 0)
+            })
+            Sweep:Play()
+            Sweep.Completed:Wait()
+            task.wait(4)
+        end
     end)
 end
 
-local LoadingFrame = Instance.new("Frame")
-LoadingFrame.Size = UDim2.new(0, 340, 0, 180)
-LoadingFrame.Position = UDim2.new(0.5, -170, 0.45, -90)
-LoadingFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
-LoadingFrame.BackgroundTransparency = 1
-LoadingFrame.BorderSizePixel = 0
-LoadingFrame.Active = true
-LoadingFrame.ClipsDescendants = true
-LoadingFrame.Parent = ScreenGui
+local NotifGui = Instance.new("ScreenGui")
+NotifGui.Name = "CustomKeySystemNotifications"
+NotifGui.ResetOnSpawn = false
+NotifGui.IgnoreGuiInset = true
+NotifGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+NotifGui.DisplayOrder = 1000
+NotifGui.Parent = CoreGui
 
-local LoadCorner = Instance.new("UICorner")
-LoadCorner.CornerRadius = UDim.new(0, 14)
-LoadCorner.Parent = LoadingFrame
+local NotifHolder = Instance.new("Frame")
+NotifHolder.AnchorPoint = Vector2.new(1, 0)
+NotifHolder.Position = UDim2.new(1, -16, 0, 52)
+NotifHolder.Size = UDim2.new(0, 320, 1, -70)
+NotifHolder.BackgroundTransparency = 1
+NotifHolder.BorderSizePixel = 0
+NotifHolder.Parent = NotifGui
 
-local LoadStroke = Instance.new("UIStroke")
-LoadStroke.Thickness = 2
-LoadStroke.Transparency = 0
-LoadStroke.Parent = LoadingFrame
+local NotifLayout = Instance.new("UIListLayout")
+NotifLayout.Padding = UDim.new(0, 10)
+NotifLayout.SortOrder = Enum.SortOrder.LayoutOrder
+NotifLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+NotifLayout.Parent = NotifHolder
 
-local LoadStrokeGrad = Instance.new("UIGradient")
-LoadStrokeGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(46, 204, 113)),
-    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(155, 89, 182)),
-    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(52, 152, 219))
-})
-LoadStrokeGrad.Parent = LoadStroke
-AnimateGradient(LoadStrokeGrad)
-AttachParticles(LoadingFrame)
+local NotifOrder = 0
 
-local LoadTitle = Instance.new("TextLabel")
-LoadTitle.Size = UDim2.new(1, 0, 0, 40)
-LoadTitle.Position = UDim2.new(0, 0, 0.15, 0)
-LoadTitle.Text = "Fexus Hub"
-LoadTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-LoadTitle.TextSize = 22
-LoadTitle.Font = Enum.Font.GothamBold
-LoadTitle.BackgroundTransparency = 1
-LoadTitle.ZIndex = 2
-LoadTitle.Parent = LoadingFrame
+local function BuildIcon(parent, kind, color)
+    local function Bar(width, height, x, y, rotation)
+        local Piece = Instance.new("Frame")
+        Piece.AnchorPoint = Vector2.new(0.5, 0.5)
+        Piece.Size = UDim2.new(0, width, 0, height)
+        Piece.Position = UDim2.new(0, x, 0, y)
+        Piece.Rotation = rotation
+        Piece.BackgroundColor3 = color
+        Piece.BorderSizePixel = 0
+        Piece.ZIndex = 3
+        Piece.Parent = parent
+        Round(Piece, UDim.new(1, 0))
+        return Piece
+    end
 
-local LoadTitleGrad = Instance.new("UIGradient")
-LoadTitleGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(46, 204, 113)),
-    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(155, 89, 182)),
-    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(52, 152, 219))
-})
-LoadTitleGrad.Parent = LoadTitle
+    if kind == "Error" then
+        Bar(3, 18, 20, 20, 45)
+        Bar(3, 18, 20, 20, -45)
+    elseif kind == "Info" then
+        Bar(4, 4, 20, 13, 0)
+        Bar(3, 12, 20, 23, 0)
+    else
+        Bar(3, 10, 14, 23, -45)
+        Bar(3, 19, 23, 20, 45)
+    end
+end
+
+local function ShowNotification(titleText, descText, typeNotif)
+    local AccentColor = Theme.Bright
+    if typeNotif == "Error" then
+        AccentColor = Theme.Danger
+    elseif typeNotif == "Info" then
+        AccentColor = Theme.Light
+    end
+
+    NotifOrder = NotifOrder + 1
+
+    local Wrapper = Instance.new("Frame")
+    Wrapper.Size = UDim2.new(1, 0, 0, 66)
+    Wrapper.BackgroundTransparency = 1
+    Wrapper.BorderSizePixel = 0
+    Wrapper.LayoutOrder = NotifOrder
+    Wrapper.Parent = NotifHolder
+
+    local Card = Instance.new("Frame")
+    Card.Size = UDim2.new(1, 0, 1, 0)
+    Card.Position = UDim2.new(0, 360, 0, 0)
+    Card.BackgroundColor3 = Theme.White
+    Card.BorderSizePixel = 0
+    Card.ClipsDescendants = true
+    Card.Parent = Wrapper
+    Round(Card, UDim.new(0, 14))
+    Gradient(Card, ColorSequence.new({
+        ColorSequenceKeypoint.new(0.0, Color3.fromRGB(30, 100, 58)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(13, 52, 31)),
+        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(7, 28, 17))
+    }), 30)
+    Stroke(Card, AccentColor, 1.5, 0.2)
+
+    local IconCircle = Instance.new("Frame")
+    IconCircle.Size = UDim2.new(0, 40, 0, 40)
+    IconCircle.Position = UDim2.new(0, 12, 0, 13)
+    IconCircle.BackgroundColor3 = AccentColor
+    IconCircle.BackgroundTransparency = 0.8
+    IconCircle.BorderSizePixel = 0
+    IconCircle.ZIndex = 2
+    IconCircle.Parent = Card
+    Round(IconCircle, UDim.new(1, 0))
+    Stroke(IconCircle, AccentColor, 1.5, 0.4)
+    BuildIcon(IconCircle, typeNotif, AccentColor)
+
+    local TitleLbl = NewLabel(Card, titleText, UDim2.new(1, -76, 0, 20), UDim2.new(0, 64, 0, 12), Enum.Font.GothamBold, 14, Theme.Text, Enum.TextXAlignment.Left, 2)
+    TitleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+    local DescLbl = NewLabel(Card, descText, UDim2.new(1, -76, 0, 18), UDim2.new(0, 64, 0, 33), Enum.Font.Gotham, 12, Theme.Muted, Enum.TextXAlignment.Left, 2)
+    DescLbl.TextTruncate = Enum.TextTruncate.AtEnd
+
+    local Timer = Instance.new("Frame")
+    Timer.Size = UDim2.new(1, -28, 0, 3)
+    Timer.Position = UDim2.new(0, 14, 1, -6)
+    Timer.BackgroundColor3 = AccentColor
+    Timer.BackgroundTransparency = 0.1
+    Timer.BorderSizePixel = 0
+    Timer.ZIndex = 3
+    Timer.Parent = Card
+    Round(Timer, UDim.new(1, 0))
+
+    task.spawn(function()
+        TweenService:Create(Card, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Position = UDim2.new(0, 0, 0, 0)
+        }):Play()
+
+        TweenService:Create(Timer, TweenInfo.new(3.4, Enum.EasingStyle.Linear), {
+            Size = UDim2.new(0, 0, 0, 3)
+        }):Play()
+
+        task.wait(3.6)
+
+        local TweenOut = TweenService:Create(Card, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+            Position = UDim2.new(0, 360, 0, 0)
+        })
+        TweenOut:Play()
+        TweenOut.Completed:Wait()
+        Wrapper:Destroy()
+    end)
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CustomKeySystem"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.DisplayOrder = 999
+ScreenGui.Parent = CoreGui
+
+local Blur = Instance.new("BlurEffect")
+Blur.Size = 0
+Blur.Parent = Lighting
+TweenService:Create(Blur, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = 16}):Play()
+
+local function MakeLogo(parent, size, position, zindex)
+    local Logo = Instance.new("Frame")
+    Logo.Size = UDim2.new(0, size, 0, size)
+    Logo.Position = position
+    Logo.BackgroundColor3 = Theme.White
+    Logo.BorderSizePixel = 0
+    Logo.ZIndex = zindex
+    Logo.Parent = parent
+    Round(Logo, UDim.new(0, math.floor(size * 0.3)))
+    Gradient(Logo, ColorSequence.new({
+        ColorSequenceKeypoint.new(0.0, Theme.Light),
+        ColorSequenceKeypoint.new(0.5, Theme.Bright),
+        ColorSequenceKeypoint.new(1.0, Theme.Dark)
+    }), 45)
+    Stroke(Logo, Theme.Bright, 1.5, 0.6)
+
+    local Letter = Instance.new("TextLabel")
+    Letter.Size = UDim2.new(1, 0, 1, 0)
+    Letter.BackgroundTransparency = 1
+    Letter.Text = "F"
+    Letter.Font = Enum.Font.GothamBlack
+    Letter.TextSize = math.floor(size * 0.55)
+    Letter.TextColor3 = Color3.fromRGB(4, 30, 15)
+    Letter.ZIndex = zindex + 1
+    Letter.Parent = Logo
+
+    return Logo
+end
+
+local function MakePanel(size, startPosition, radius)
+    local Panel = Instance.new("Frame")
+    Panel.AnchorPoint = Vector2.new(0.5, 0.5)
+    Panel.Size = size
+    Panel.Position = startPosition
+    Panel.BackgroundColor3 = Theme.White
+    Panel.BackgroundTransparency = 1
+    Panel.BorderSizePixel = 0
+    Panel.Active = true
+    Panel.ClipsDescendants = true
+    Panel.ZIndex = 10
+    Panel.Parent = ScreenGui
+    Round(Panel, UDim.new(0, radius))
+    Gradient(Panel, ColorSequence.new({
+        ColorSequenceKeypoint.new(0.0, Color3.fromRGB(34, 120, 68)),
+        ColorSequenceKeypoint.new(0.45, Color3.fromRGB(15, 66, 38)),
+        ColorSequenceKeypoint.new(1.0, Color3.fromRGB(7, 32, 19))
+    }), 45)
+
+    local PanelStroke = Stroke(Panel, Theme.White, 2, 0)
+    local StrokeGrad = Gradient(PanelStroke, GreenSequence(), 0)
+    AnimateGradient(StrokeGrad)
+
+    local PanelScale = Instance.new("UIScale")
+    PanelScale.Scale = BaseScale * 0.88
+    PanelScale.Parent = Panel
+
+    BuildLight(Panel, radius)
+    AttachBubbles(Panel, 0.8)
+
+    return Panel, PanelScale
+end
+
+local LoadingFrame, LoadingScale = MakePanel(
+    UDim2.new(0, 360, 0, 204),
+    UDim2.new(0.5, 0, 0.46, 0),
+    18
+)
+
+local LoadLogo = MakeLogo(LoadingFrame, 56, UDim2.new(0.5, -28, 0, 22), 3)
+
+local LogoRing = Instance.new("Frame")
+LogoRing.AnchorPoint = Vector2.new(0.5, 0.5)
+LogoRing.Position = UDim2.new(0.5, 0, 0.5, 0)
+LogoRing.Size = UDim2.new(1, 16, 1, 16)
+LogoRing.BackgroundTransparency = 1
+LogoRing.BorderSizePixel = 0
+LogoRing.ZIndex = 3
+LogoRing.Parent = LoadLogo
+Round(LogoRing, UDim.new(0, 22))
+local LogoRingStroke = Stroke(LogoRing, Theme.Bright, 1.5, 0.3)
+TweenService:Create(LogoRingStroke, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {Transparency = 0.9}):Play()
+
+local LoadTitle = NewLabel(LoadingFrame, "Fexus Hub", UDim2.new(1, 0, 0, 30), UDim2.new(0, 0, 0, 88), Enum.Font.GothamBlack, 24, Theme.White, Enum.TextXAlignment.Center, 3)
+local LoadTitleGrad = Gradient(LoadTitle, TextSequence(), 0)
 AnimateGradient(LoadTitleGrad)
 
-local LoadSub = Instance.new("TextLabel")
-LoadSub.Size = UDim2.new(1, 0, 0, 20)
-LoadSub.Position = UDim2.new(0, 0, 0.38, 0)
-LoadSub.Text = "Loading resources..."
-LoadSub.TextColor3 = Color3.fromRGB(160, 160, 170)
-LoadSub.TextSize = 12
-LoadSub.Font = Enum.Font.Gotham
-LoadSub.BackgroundTransparency = 1
-LoadSub.ZIndex = 2
-LoadSub.Parent = LoadingFrame
+local LoadSub = NewLabel(LoadingFrame, "Loading resources...", UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, 120), Enum.Font.Gotham, 12, Theme.Muted, Enum.TextXAlignment.Center, 3)
 
 local BarBackground = Instance.new("Frame")
 BarBackground.Size = UDim2.new(0.8, 0, 0, 8)
-BarBackground.Position = UDim2.new(0.1, 0, 0.62, 0)
-BarBackground.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+BarBackground.Position = UDim2.new(0.1, 0, 0, 152)
+BarBackground.BackgroundColor3 = Theme.Field
 BarBackground.BorderSizePixel = 0
-BarBackground.ZIndex = 2
+BarBackground.ZIndex = 3
 BarBackground.Parent = LoadingFrame
-
-local BarBgCorner = Instance.new("UICorner")
-BarBgCorner.CornerRadius = UDim.new(1, 0)
-BarBgCorner.Parent = BarBackground
+Round(BarBackground, UDim.new(1, 0))
+Stroke(BarBackground, Theme.Dark, 1, 0.3)
 
 local BarFill = Instance.new("Frame")
 BarFill.Size = UDim2.new(0, 0, 1, 0)
-BarFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+BarFill.BackgroundColor3 = Theme.White
 BarFill.BorderSizePixel = 0
-BarFill.ZIndex = 3
+BarFill.ZIndex = 4
 BarFill.Parent = BarBackground
+Round(BarFill, UDim.new(1, 0))
+Gradient(BarFill, ColorSequence.new({
+    ColorSequenceKeypoint.new(0.00, Theme.Dark),
+    ColorSequenceKeypoint.new(0.55, Theme.Bright),
+    ColorSequenceKeypoint.new(1.00, Theme.Light)
+}), 0)
 
-local BarFillCorner = Instance.new("UICorner")
-BarFillCorner.CornerRadius = UDim.new(1, 0)
-BarFillCorner.Parent = BarFill
-
-local BarFillGrad = Instance.new("UIGradient")
-BarFillGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(46, 204, 113)),
-    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(155, 89, 182)),
-    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(52, 152, 219))
-})
-BarFillGrad.Parent = BarFill
-
-local PercentText = Instance.new("TextLabel")
-PercentText.Size = UDim2.new(1, 0, 0, 20)
-PercentText.Position = UDim2.new(0, 0, 0.72, 0)
-PercentText.Text = "0%"
-PercentText.TextColor3 = Color3.fromRGB(140, 140, 150)
-PercentText.TextSize = 11
-PercentText.Font = Enum.Font.GothamBold
-PercentText.BackgroundTransparency = 1
-PercentText.ZIndex = 2
-PercentText.Parent = LoadingFrame
+local PercentText = NewLabel(LoadingFrame, "0%", UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 0, 170), Enum.Font.GothamBold, 11, Theme.Light, Enum.TextXAlignment.Center, 3)
 
 TweenService:Create(LoadingFrame, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-    Position = UDim2.new(0.5, -170, 0.5, -90),
+    Position = UDim2.new(0.5, 0, 0.5, 0),
     BackgroundTransparency = 0
 }):Play()
+TweenService:Create(LoadingScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = BaseScale}):Play()
 
-local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 380, 0, 250)
-MainFrame.Position = UDim2.new(0.5, -190, 0.55, -125)
-MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
-MainFrame.BackgroundTransparency = 1
-MainFrame.BorderSizePixel = 0
-MainFrame.Active = true
-MainFrame.Draggable = true 
-MainFrame.ClipsDescendants = true
+local MainFrame, MainScale = MakePanel(
+    UDim2.new(0, 440, 0, 264),
+    UDim2.new(0.5, 0, 0.56, 0),
+    20
+)
 MainFrame.Visible = false
-MainFrame.Parent = ScreenGui
+MainFrame.Draggable = false
 
-local UICorner = Instance.new("UICorner")
-UICorner.CornerRadius = UDim.new(0, 14)
-UICorner.Parent = MainFrame
+MakeLogo(MainFrame, 40, UDim2.new(0, 22, 0, 16), 3)
 
-local UIStroke = Instance.new("UIStroke")
-UIStroke.Thickness = 2
-UIStroke.Transparency = 0
-UIStroke.Parent = MainFrame
-
-local StrokeGradient = Instance.new("UIGradient")
-StrokeGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(46, 204, 113)),
-    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(155, 89, 182)),
-    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(52, 152, 219))
-})
-StrokeGradient.Parent = UIStroke
-AnimateGradient(StrokeGradient)
-AttachParticles(MainFrame)
-
-local TitleBar = Instance.new("Frame")
-TitleBar.Size = UDim2.new(1, 0, 0, 45)
-TitleBar.BackgroundTransparency = 1
-TitleBar.BorderSizePixel = 0
-TitleBar.ZIndex = 2
-TitleBar.Parent = MainFrame
-
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, -60, 1, 0)
-Title.Position = UDim2.new(0, 20, 0, 0)
-Title.Text = "Key System | Fexus Hub"
-Title.TextColor3 = Color3.fromRGB(255, 255, 255)
-Title.TextSize = 15
-Title.Font = Enum.Font.GothamBold
-Title.TextXAlignment = Enum.TextXAlignment.Left
-Title.BackgroundTransparency = 1
-Title.ZIndex = 2
-Title.Parent = TitleBar
-
-local TextGradient = Instance.new("UIGradient")
-TextGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(46, 204, 113)),
-    ColorSequenceKeypoint.new(0.50, Color3.fromRGB(155, 89, 182)),
-    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(52, 152, 219))
-})
-TextGradient.Parent = Title
+local Title = NewLabel(MainFrame, "Fexus Hub", UDim2.new(0, 220, 0, 22), UDim2.new(0, 74, 0, 14), Enum.Font.GothamBlack, 18, Theme.White, Enum.TextXAlignment.Left, 3)
+local TextGradient = Gradient(Title, TextSequence(), 0)
 AnimateGradient(TextGradient)
+
+NewLabel(MainFrame, "Key System", UDim2.new(0, 220, 0, 16), UDim2.new(0, 74, 0, 37), Enum.Font.GothamMedium, 12, Theme.Muted, Enum.TextXAlignment.Left, 3)
 
 local CloseBtn = Instance.new("TextButton")
 CloseBtn.Size = UDim2.new(0, 30, 0, 30)
-CloseBtn.Position = UDim2.new(1, -40, 0.5, -15)
+CloseBtn.Position = UDim2.new(0, 388, 0, 21)
 CloseBtn.Text = "×"
-CloseBtn.TextColor3 = Color3.fromRGB(180, 180, 190)
+CloseBtn.TextColor3 = Theme.Muted
 CloseBtn.TextSize = 20
 CloseBtn.Font = Enum.Font.GothamMedium
-CloseBtn.BackgroundTransparency = 1
-CloseBtn.ZIndex = 2
-CloseBtn.Parent = TitleBar
+CloseBtn.BackgroundColor3 = Color3.fromRGB(10, 40, 24)
+CloseBtn.BackgroundTransparency = 0.2
+CloseBtn.BorderSizePixel = 0
+CloseBtn.AutoButtonColor = false
+CloseBtn.ZIndex = 3
+CloseBtn.Parent = MainFrame
+Round(CloseBtn, UDim.new(1, 0))
+Stroke(CloseBtn, Theme.Mid, 1, 0.5)
+
+local Divider = Instance.new("Frame")
+Divider.Size = UDim2.new(0, 396, 0, 1)
+Divider.Position = UDim2.new(0, 22, 0, 68)
+Divider.BackgroundColor3 = Theme.Bright
+Divider.BorderSizePixel = 0
+Divider.ZIndex = 3
+Divider.Parent = MainFrame
+Gradient(Divider, nil, 0, NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 1),
+    NumberSequenceKeypoint.new(0.5, 0.45),
+    NumberSequenceKeypoint.new(1, 1)
+}))
 
 local InfoFrame = Instance.new("Frame")
-InfoFrame.Size = UDim2.new(0.9, 0, 0, 32)
-InfoFrame.Position = UDim2.new(0.05, 0, 0.20, 0)
-InfoFrame.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+InfoFrame.Size = UDim2.new(0, 396, 0, 34)
+InfoFrame.Position = UDim2.new(0, 22, 0, 82)
+InfoFrame.BackgroundColor3 = Theme.Field
+InfoFrame.BackgroundTransparency = 0.3
 InfoFrame.BorderSizePixel = 0
-InfoFrame.ZIndex = 2
+InfoFrame.ZIndex = 3
 InfoFrame.Parent = MainFrame
+Round(InfoFrame, UDim.new(0, 10))
+Stroke(InfoFrame, Theme.Mid, 1, 0.55)
 
-local InfoCorner = Instance.new("UICorner")
-InfoCorner.CornerRadius = UDim.new(0, 8)
-InfoCorner.Parent = InfoFrame
+local StatusColor = TargetScriptURL and Theme.Bright or Theme.Danger
 
-local StatusLabel = Instance.new("TextLabel")
-StatusLabel.Size = UDim2.new(1, 0, 1, 0)
-StatusLabel.Text = "Map Status: " .. (TargetScriptURL and "<font color=\"rgb(46, 204, 113)\">Supported</font>" or "<font color=\"rgb(231, 76, 60)\">Not Supported</font>")
+local StatusDot = Instance.new("Frame")
+StatusDot.Size = UDim2.new(0, 8, 0, 8)
+StatusDot.Position = UDim2.new(0, 14, 0, 13)
+StatusDot.BackgroundColor3 = StatusColor
+StatusDot.BorderSizePixel = 0
+StatusDot.ZIndex = 4
+StatusDot.Parent = InfoFrame
+Round(StatusDot, UDim.new(1, 0))
+TweenService:Create(StatusDot, TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {BackgroundTransparency = 0.7}):Play()
+
+local StatusLabel = NewLabel(InfoFrame, "Map Status: " .. (TargetScriptURL and "<font color=\"rgb(57, 255, 130)\">Supported</font>" or "<font color=\"rgb(255, 92, 92)\">Not Supported</font>"), UDim2.new(1, -44, 1, 0), UDim2.new(0, 32, 0, 0), Enum.Font.GothamBold, 12, Color3.fromRGB(215, 240, 225), Enum.TextXAlignment.Left, 4)
 StatusLabel.RichText = true
-StatusLabel.TextColor3 = Color3.fromRGB(180, 180, 190)
-StatusLabel.TextSize = 12
-StatusLabel.Font = Enum.Font.GothamBold
-StatusLabel.TextXAlignment = Enum.TextXAlignment.Center
-StatusLabel.BackgroundTransparency = 1
-StatusLabel.ZIndex = 2
-StatusLabel.Parent = InfoFrame
+
+local KeyField = Instance.new("Frame")
+KeyField.Size = UDim2.new(0, 396, 0, 46)
+KeyField.Position = UDim2.new(0, 22, 0, 130)
+KeyField.BackgroundColor3 = Theme.Field
+KeyField.BackgroundTransparency = 0.25
+KeyField.BorderSizePixel = 0
+KeyField.ZIndex = 3
+KeyField.Parent = MainFrame
+Round(KeyField, UDim.new(0, 12))
+local KeyStroke = Stroke(KeyField, Theme.Mid, 1.5, 0.3)
+
+local KeyBadge = Instance.new("Frame")
+KeyBadge.Size = UDim2.new(0, 30, 0, 30)
+KeyBadge.Position = UDim2.new(0, 10, 0, 8)
+KeyBadge.BackgroundColor3 = Color3.fromRGB(14, 60, 36)
+KeyBadge.BorderSizePixel = 0
+KeyBadge.ZIndex = 4
+KeyBadge.Parent = KeyField
+Round(KeyBadge, UDim.new(0, 9))
+
+local KeyIcon = Instance.new("Frame")
+KeyIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+KeyIcon.Size = UDim2.new(0, 22, 0, 22)
+KeyIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+KeyIcon.Rotation = 45
+KeyIcon.BackgroundTransparency = 1
+KeyIcon.BorderSizePixel = 0
+KeyIcon.ZIndex = 5
+KeyIcon.Parent = KeyBadge
+
+local KeyRing = Instance.new("Frame")
+KeyRing.Size = UDim2.new(0, 10, 0, 10)
+KeyRing.Position = UDim2.new(0, 0, 0, 6)
+KeyRing.BackgroundTransparency = 1
+KeyRing.BorderSizePixel = 0
+KeyRing.ZIndex = 5
+KeyRing.Parent = KeyIcon
+Round(KeyRing, UDim.new(1, 0))
+Stroke(KeyRing, Theme.Bright, 2, 0)
+
+local function KeyPart(width, height, x, y)
+    local Part = Instance.new("Frame")
+    Part.Size = UDim2.new(0, width, 0, height)
+    Part.Position = UDim2.new(0, x, 0, y)
+    Part.BackgroundColor3 = Theme.Bright
+    Part.BorderSizePixel = 0
+    Part.ZIndex = 5
+    Part.Parent = KeyIcon
+    return Part
+end
+
+KeyPart(12, 2, 9, 10)
+KeyPart(2, 4, 14, 12)
+KeyPart(2, 3, 18, 12)
 
 local TextBox = Instance.new("TextBox")
-TextBox.Size = UDim2.new(0.9, 0, 0, 42)
-TextBox.Position = UDim2.new(0.05, 0, 0.38, 0)
+TextBox.Size = UDim2.new(1, -62, 1, 0)
+TextBox.Position = UDim2.new(0, 52, 0, 0)
 TextBox.PlaceholderText = "Enter key here..."
-TextBox.PlaceholderColor3 = Color3.fromRGB(100, 100, 110)
+TextBox.PlaceholderColor3 = Color3.fromRGB(120, 165, 138)
 TextBox.Text = ""
-TextBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-TextBox.BackgroundColor3 = Color3.fromRGB(24, 24, 28)
+TextBox.TextColor3 = Theme.Text
+TextBox.BackgroundTransparency = 1
 TextBox.BorderSizePixel = 0
-TextBox.Font = Enum.Font.Gotham
-TextBox.TextSize = 13
-TextBox.ZIndex = 2
-TextBox.Parent = MainFrame
+TextBox.Font = Enum.Font.GothamMedium
+TextBox.TextSize = 14
+TextBox.TextXAlignment = Enum.TextXAlignment.Left
+TextBox.ClearTextOnFocus = false
+TextBox.ZIndex = 4
+TextBox.Parent = KeyField
 
-local TextCorner = Instance.new("UICorner")
-TextCorner.CornerRadius = UDim.new(0, 10)
-TextCorner.Parent = TextBox
+TextBox.Focused:Connect(function()
+    TweenService:Create(KeyStroke, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Color = Theme.Bright,
+        Thickness = 2,
+        Transparency = 0
+    }):Play()
+end)
 
-local function ApplyHover(btn, normalColor, hoverColor)
+TextBox.FocusLost:Connect(function()
+    TweenService:Create(KeyStroke, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Color = Theme.Mid,
+        Thickness = 1.5,
+        Transparency = 0.3
+    }):Play()
+end)
+
+local CheckLocked = false
+
+local function ApplyHover(btn, normalColor, hoverColor, isLocked)
+    local BtnScale = Instance.new("UIScale")
+    BtnScale.Parent = btn
+
     btn.MouseEnter:Connect(function()
+        if isLocked and isLocked() then
+            return
+        end
         TweenService:Create(btn, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = hoverColor}):Play()
+        TweenService:Create(BtnScale, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 1.03}):Play()
     end)
     btn.MouseLeave:Connect(function()
+        if isLocked and isLocked() then
+            return
+        end
         TweenService:Create(btn, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = normalColor}):Play()
+        TweenService:Create(BtnScale, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 1}):Play()
+    end)
+    btn.MouseButton1Down:Connect(function()
+        TweenService:Create(BtnScale, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 0.96}):Play()
+    end)
+    btn.MouseButton1Up:Connect(function()
+        TweenService:Create(BtnScale, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 1.03}):Play()
     end)
 end
 
 local DiscordBtn = Instance.new("TextButton")
-DiscordBtn.Size = UDim2.new(0.43, 0, 0, 42)
-DiscordBtn.Position = UDim2.new(0.05, 0, 0.65, 0)
+DiscordBtn.Size = UDim2.new(0, 190, 0, 46)
+DiscordBtn.Position = UDim2.new(0, 22, 0, 194)
 DiscordBtn.Text = "Get Key"
-DiscordBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-DiscordBtn.BackgroundColor3 = Color3.fromRGB(88, 101, 242) 
+DiscordBtn.TextColor3 = Theme.Light
+DiscordBtn.BackgroundColor3 = Color3.fromRGB(10, 44, 26)
+DiscordBtn.BackgroundTransparency = 0.15
 DiscordBtn.Font = Enum.Font.GothamBold
-DiscordBtn.TextSize = 13
+DiscordBtn.TextSize = 14
 DiscordBtn.BorderSizePixel = 0
-DiscordBtn.ZIndex = 2
+DiscordBtn.AutoButtonColor = false
+DiscordBtn.ZIndex = 3
 DiscordBtn.Parent = MainFrame
-
-local DiscCorner = Instance.new("UICorner")
-DiscCorner.CornerRadius = UDim.new(0, 10)
-DiscCorner.Parent = DiscordBtn
-ApplyHover(DiscordBtn, Color3.fromRGB(88, 101, 242), Color3.fromRGB(105, 117, 255))
+Round(DiscordBtn, UDim.new(0, 12))
+Stroke(DiscordBtn, Theme.Mid, 1.5, 0.25)
+ApplyHover(DiscordBtn, Color3.fromRGB(10, 44, 26), Color3.fromRGB(22, 80, 48))
 
 local CheckBtn = Instance.new("TextButton")
-CheckBtn.Size = UDim2.new(0.43, 0, 0, 42)
-CheckBtn.Position = UDim2.new(0.52, 0, 0.65, 0)
+CheckBtn.Size = UDim2.new(0, 190, 0, 46)
+CheckBtn.Position = UDim2.new(0, 228, 0, 194)
 CheckBtn.Text = "Verify Key"
-CheckBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-CheckBtn.BackgroundColor3 = Color3.fromRGB(35, 165, 90) 
+CheckBtn.TextColor3 = Color3.fromRGB(3, 30, 15)
+CheckBtn.BackgroundColor3 = Theme.Verify
 CheckBtn.Font = Enum.Font.GothamBold
-CheckBtn.TextSize = 13
+CheckBtn.TextSize = 14
 CheckBtn.BorderSizePixel = 0
-CheckBtn.ZIndex = 2
+CheckBtn.AutoButtonColor = false
+CheckBtn.ZIndex = 3
 CheckBtn.Parent = MainFrame
+Round(CheckBtn, UDim.new(0, 12))
+Stroke(CheckBtn, Theme.Light, 1.5, 0.45)
+Gradient(CheckBtn, ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Theme.White),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 215, 170))
+}), 90)
+ApplyHover(CheckBtn, Theme.Verify, Theme.VerifyHover, function()
+    return CheckLocked
+end)
 
-local CheckCorner = Instance.new("UICorner")
-CheckCorner.CornerRadius = UDim.new(0, 10)
-CheckCorner.Parent = CheckBtn
-ApplyHover(CheckBtn, Color3.fromRGB(35, 165, 90), Color3.fromRGB(45, 185, 105))
+local function SetCheckBtn(text, background, foreground, locked)
+    CheckLocked = locked or false
+    CheckBtn.Text = text
+    CheckBtn.TextColor3 = foreground
+    TweenService:Create(CheckBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = background}):Play()
+end
+
+local function ResetCheckBtn()
+    SetCheckBtn("Verify Key", Theme.Verify, Color3.fromRGB(3, 30, 15), false)
+end
+
+local Closing = false
 
 local function DestroyUI()
+    if Closing then
+        return
+    end
+    Closing = true
+
     TweenService:Create(Blur, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = 0}):Play()
     TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-        Position = UDim2.new(0.5, -190, 0.55, -125),
+        Position = UDim2.new(0.5, 0, 0.56, 0),
         BackgroundTransparency = 1
     }):Play()
+    TweenService:Create(MainScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Scale = BaseScale * 0.85}):Play()
+
     task.wait(0.3)
     Blur:Destroy()
     ScreenGui:Destroy()
+
+    task.delay(6, function()
+        if NotifGui then
+            NotifGui:Destroy()
+        end
+    end)
 end
 
 local function ExecuteScript()
     if not TargetScriptURL then
-        CheckBtn.Text = "Not Supported"
-        CheckBtn.BackgroundColor3 = Color3.fromRGB(220, 60, 60)
+        SetCheckBtn("Not Supported", Theme.DangerButton, Theme.White, true)
         ShowNotification("Execution Failed", "Map is currently not supported.", "Error")
         task.wait(2)
-        CheckBtn.Text = "Verify Key"
-        CheckBtn.BackgroundColor3 = Color3.fromRGB(35, 165, 90)
+        ResetCheckBtn()
         return
     end
     
@@ -473,33 +794,32 @@ local function ExecuteScript()
     
     if success and scriptContent then
         ShowNotification("Success", "Key Validated! Loading Script...", "Success")
-        task.wait(1)
+        task.wait(1.2)
         DestroyUI()
         loadstring(scriptContent)()
     else
-        CheckBtn.Text = "Error Loading"
-        CheckBtn.BackgroundColor3 = Color3.fromRGB(220, 60, 60)
+        SetCheckBtn("Error Loading", Theme.DangerButton, Theme.White, true)
         ShowNotification("Error", "Failed to fetch script content.", "Error")
         task.wait(2)
-        CheckBtn.Text = "Verify Key"
-        CheckBtn.BackgroundColor3 = Color3.fromRGB(35, 165, 90)
+        ResetCheckBtn()
     end
 end
 
 local function VerifyKeyAction()
+    if CheckLocked then
+        return
+    end
+
     local InputtedKey = TextBox.Text
-    if InputtedKey == CorrectKey then
-        CheckBtn.Text = "Loading..."
-        CheckBtn.BackgroundColor3 = Color3.fromRGB(230, 126, 34)
+    if IsOwner() or InputtedKey == CorrectKey then
+        SetCheckBtn("Loading...", Theme.Loading, Theme.White, true)
         ExecuteScript()
     else
-        CheckBtn.Text = "Wrong Key!"
-        CheckBtn.BackgroundColor3 = Color3.fromRGB(220, 60, 60)
+        SetCheckBtn("Wrong Key!", Theme.DangerButton, Theme.White, true)
         PlaySFX("rbxassetid://118626151223066", 3)
         ShowNotification("Access Denied", "Incorrect Key provided.", "Error")
         task.wait(2)
-        CheckBtn.Text = "Verify Key"
-        CheckBtn.BackgroundColor3 = Color3.fromRGB(35, 165, 90)
+        ResetCheckBtn()
     end
 end
 
@@ -527,18 +847,20 @@ task.spawn(function()
     task.wait(0.2)
 
     local HideTween = TweenService:Create(LoadingFrame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-        Position = UDim2.new(0.5, -170, 0.55, -90),
+        Position = UDim2.new(0.5, 0, 0.52, 0),
         BackgroundTransparency = 1
     })
+    TweenService:Create(LoadingScale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.In), {Scale = BaseScale * 0.88}):Play()
     HideTween:Play()
     HideTween.Completed:Wait()
     LoadingFrame:Destroy()
 
     MainFrame.Visible = true
     TweenService:Create(MainFrame, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        Position = UDim2.new(0.5, -190, 0.5, -125),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
         BackgroundTransparency = 0
     }):Play()
+    TweenService:Create(MainScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = BaseScale}):Play()
 
     ShowNotification("Welcome to Fexus Hub", "Please enter your key to continue.", "Info")
 end)
@@ -546,15 +868,21 @@ end)
 CloseBtn.MouseButton1Click:Connect(DestroyUI)
 
 CloseBtn.MouseEnter:Connect(function()
-    CloseBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
+    TweenService:Create(CloseBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        TextColor3 = Theme.White,
+        BackgroundColor3 = Color3.fromRGB(30, 100, 60)
+    }):Play()
 end)
 
 CloseBtn.MouseLeave:Connect(function()
-    CloseBtn.TextColor3 = Color3.fromRGB(180, 180, 190)
+    TweenService:Create(CloseBtn, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        TextColor3 = Theme.Muted,
+        BackgroundColor3 = Color3.fromRGB(10, 40, 24)
+    }):Play()
 end)
 
 DiscordBtn.MouseButton1Click:Connect(function()
-    setclipboard(DiscordLink)
+    pcall(setclipboard, DiscordLink)
     DiscordBtn.Text = "Copied Link!"
     ShowNotification("Clipboard", "Linkvertise copied to clipboard!", "Info")
     task.wait(1.5)
