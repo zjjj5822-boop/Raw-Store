@@ -1,0 +1,644 @@
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local GuiService = game:GetService("GuiService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local CONFIG = {
+	MaxSlots = 10,
+	ShowEmptySlots = false,
+	SlotSizePC = 64,
+	SlotSizeMobile = 48,
+	SlotSpacingPC = 8,
+	SlotSpacingMobile = 5,
+	CornerRadius = 8,
+
+	BgColor = Color3.fromRGB(20, 22, 26),
+	BgTransparency = 0.22,
+
+	StrokeDefaultColor = Color3.fromRGB(60, 64, 72),
+	StrokeDefaultThickness = 2,
+	StrokeEquippedColor = Color3.fromRGB(255, 255, 255),
+	StrokeEquippedThickness = 3,
+
+	TweenTime = 0.12,
+}
+
+task.spawn(function()
+	for _ = 1, 10 do
+		local ok = pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+		end)
+		if ok then
+			break
+		end
+		task.wait(0.2)
+	end
+end)
+
+local KEY_TO_INDEX = {
+	[Enum.KeyCode.One] = 1,
+	[Enum.KeyCode.Two] = 2,
+	[Enum.KeyCode.Three] = 3,
+	[Enum.KeyCode.Four] = 4,
+	[Enum.KeyCode.Five] = 5,
+	[Enum.KeyCode.Six] = 6,
+	[Enum.KeyCode.Seven] = 7,
+	[Enum.KeyCode.Eight] = 8,
+	[Enum.KeyCode.Nine] = 9,
+	[Enum.KeyCode.Zero] = 10,
+}
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ThrowAnimalHotbar"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.Parent = playerGui
+
+local hotbarContainer = Instance.new("Frame")
+hotbarContainer.Name = "HotbarContainer"
+hotbarContainer.AnchorPoint = Vector2.new(0.5, 1)
+hotbarContainer.Position = UDim2.new(0.5, 0, 1, -24)
+hotbarContainer.Size = UDim2.new(1, -24, 0, 72)
+hotbarContainer.BackgroundTransparency = 1
+hotbarContainer.Parent = screenGui
+
+local hotbarScale = Instance.new("UIScale")
+hotbarScale.Name = "ResponsiveScale"
+hotbarScale.Scale = 1
+hotbarScale.Parent = hotbarContainer
+
+local hotbarLayout = Instance.new("UIListLayout")
+hotbarLayout.FillDirection = Enum.FillDirection.Horizontal
+hotbarLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+hotbarLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+hotbarLayout.Padding = UDim.new(0, CONFIG.SlotSpacingPC)
+hotbarLayout.SortOrder = Enum.SortOrder.LayoutOrder
+hotbarLayout.Parent = hotbarContainer
+
+local topLeftBtn = Instance.new("TextButton")
+topLeftBtn.Name = "BackpackTopButton"
+topLeftBtn.Position = UDim2.new(0, 156, 0, 10)
+topLeftBtn.Size = UDim2.fromOffset(38, 38)
+topLeftBtn.BackgroundColor3 = Color3.fromRGB(18, 20, 24)
+topLeftBtn.BackgroundTransparency = 0.2
+topLeftBtn.AutoButtonColor = false
+topLeftBtn.Text = ""
+topLeftBtn.ZIndex = 10
+topLeftBtn.Parent = screenGui
+
+local topBtnCorner = Instance.new("UICorner")
+topBtnCorner.CornerRadius = UDim.new(1, 0)
+topBtnCorner.Parent = topLeftBtn
+
+local topBtnStroke = Instance.new("UIStroke")
+topBtnStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+topBtnStroke.Color = Color3.fromRGB(70, 75, 85)
+topBtnStroke.Thickness = 1.8
+topBtnStroke.Parent = topLeftBtn
+
+local iconRoot = Instance.new("Frame")
+iconRoot.AnchorPoint = Vector2.new(0.5, 0.5)
+iconRoot.Position = UDim2.fromScale(0.5, 0.53)
+iconRoot.Size = UDim2.fromOffset(17, 19)
+iconRoot.BackgroundTransparency = 1
+iconRoot.ZIndex = 11
+iconRoot.Parent = topLeftBtn
+
+local bagHandle = Instance.new("Frame")
+bagHandle.AnchorPoint = Vector2.new(0.5, 0)
+bagHandle.Position = UDim2.new(0.5, 0, 0, -2)
+bagHandle.Size = UDim2.fromOffset(8, 5)
+bagHandle.BackgroundTransparency = 1
+bagHandle.ZIndex = 11
+bagHandle.Parent = iconRoot
+
+local handleCorner = Instance.new("UICorner")
+handleCorner.CornerRadius = UDim.new(0, 3)
+handleCorner.Parent = bagHandle
+
+local handleStroke = Instance.new("UIStroke")
+handleStroke.Color = Color3.fromRGB(255, 255, 255)
+handleStroke.Thickness = 2
+handleStroke.Parent = bagHandle
+
+local bagBody = Instance.new("Frame")
+bagBody.Position = UDim2.fromOffset(0, 3)
+bagBody.Size = UDim2.fromOffset(17, 15)
+bagBody.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+bagBody.ZIndex = 12
+bagBody.Parent = iconRoot
+
+local bodyCorner = Instance.new("UICorner")
+bodyCorner.CornerRadius = UDim.new(0, 4)
+bodyCorner.Parent = bagBody
+
+local bagPocket = Instance.new("Frame")
+bagPocket.AnchorPoint = Vector2.new(0.5, 1)
+bagPocket.Position = UDim2.new(0.5, 0, 1, -2)
+bagPocket.Size = UDim2.fromOffset(11, 6)
+bagPocket.BackgroundColor3 = Color3.fromRGB(24, 26, 32)
+bagPocket.ZIndex = 13
+bagPocket.Parent = bagBody
+
+local pocketCorner = Instance.new("UICorner")
+pocketCorner.CornerRadius = UDim.new(0, 2)
+pocketCorner.Parent = bagPocket
+
+local backpackPanel = Instance.new("Frame")
+backpackPanel.Name = "BackpackPanel"
+backpackPanel.AnchorPoint = Vector2.new(0.5, 1)
+backpackPanel.Position = UDim2.new(0.5, 0, 1, -104)
+backpackPanel.Size = UDim2.fromScale(0.76, 0.5)
+backpackPanel.BackgroundColor3 = CONFIG.BgColor
+backpackPanel.BackgroundTransparency = 0.14
+backpackPanel.Visible = false
+backpackPanel.ZIndex = 20
+backpackPanel.Parent = screenGui
+
+local panelSizeConstraint = Instance.new("UISizeConstraint")
+panelSizeConstraint.MinSize = Vector2.new(250, 150)
+panelSizeConstraint.MaxSize = Vector2.new(470, 250)
+panelSizeConstraint.Parent = backpackPanel
+
+local panelCorner = Instance.new("UICorner")
+panelCorner.CornerRadius = UDim.new(0, 12)
+panelCorner.Parent = backpackPanel
+
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Color = Color3.fromRGB(70, 74, 84)
+panelStroke.Thickness = 2
+panelStroke.Parent = backpackPanel
+
+local panelPadding = Instance.new("UIPadding")
+panelPadding.PaddingTop = UDim.new(0, 10)
+panelPadding.PaddingBottom = UDim.new(0, 10)
+panelPadding.PaddingLeft = UDim.new(0, 12)
+panelPadding.PaddingRight = UDim.new(0, 12)
+panelPadding.Parent = backpackPanel
+
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.Size = UDim2.new(1, 0, 0, 30)
+header.BackgroundTransparency = 1
+header.ZIndex = 21
+header.Parent = backpackPanel
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(0.4, 0, 1, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Font = Enum.Font.FredokaOne
+titleLabel.Text = "Backpack"
+titleLabel.TextSize = 18
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.ZIndex = 22
+titleLabel.Parent = header
+
+local titleOutline = Instance.new("UIStroke")
+titleOutline.Color = Color3.fromRGB(0, 0, 0)
+titleOutline.Thickness = 1.5
+titleOutline.Parent = titleLabel
+
+local searchBox = Instance.new("TextBox")
+searchBox.Name = "SearchBox"
+searchBox.AnchorPoint = Vector2.new(1, 0.5)
+searchBox.Position = UDim2.new(1, -34, 0.5, 0)
+searchBox.Size = UDim2.new(0.46, 0, 0, 26)
+searchBox.BackgroundColor3 = Color3.fromRGB(34, 37, 44)
+searchBox.BackgroundTransparency = 0.1
+searchBox.Font = Enum.Font.GothamMedium
+searchBox.PlaceholderText = "Cari item..."
+searchBox.PlaceholderColor3 = Color3.fromRGB(150, 155, 165)
+searchBox.Text = ""
+searchBox.TextSize = 13
+searchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+searchBox.ClearTextOnFocus = false
+searchBox.ZIndex = 22
+searchBox.Parent = header
+
+local searchCorner = Instance.new("UICorner")
+searchCorner.CornerRadius = UDim.new(0, 6)
+searchCorner.Parent = searchBox
+
+local searchPad = Instance.new("UIPadding")
+searchPad.PaddingLeft = UDim.new(0, 8)
+searchPad.PaddingRight = UDim.new(0, 8)
+searchPad.Parent = searchBox
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Name = "CloseButton"
+closeBtn.AnchorPoint = Vector2.new(1, 0.5)
+closeBtn.Position = UDim2.new(1, 0, 0.5, 0)
+closeBtn.Size = UDim2.fromOffset(26, 26)
+closeBtn.BackgroundColor3 = Color3.fromRGB(210, 65, 65)
+closeBtn.Font = Enum.Font.FredokaOne
+closeBtn.Text = "X"
+closeBtn.TextSize = 14
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.ZIndex = 22
+closeBtn.Parent = header
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closeBtn
+
+local gridScroll = Instance.new("ScrollingFrame")
+gridScroll.Name = "ItemGrid"
+gridScroll.Position = UDim2.new(0, 0, 0, 36)
+gridScroll.Size = UDim2.new(1, 0, 1, -36)
+gridScroll.BackgroundTransparency = 1
+gridScroll.BorderSizePixel = 0
+gridScroll.ScrollBarThickness = 5
+gridScroll.ScrollBarImageColor3 = Color3.fromRGB(180, 185, 195)
+gridScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+gridScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+gridScroll.ZIndex = 21
+gridScroll.Parent = backpackPanel
+
+local gridLayout = Instance.new("UIGridLayout")
+gridLayout.CellSize = UDim2.fromOffset(58, 58)
+gridLayout.CellPadding = UDim2.fromOffset(8, 8)
+gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+gridLayout.Parent = gridScroll
+
+local gridPad = Instance.new("UIPadding")
+gridPad.PaddingTop = UDim.new(0, 4)
+gridPad.PaddingLeft = UDim.new(0, 4)
+gridPad.PaddingRight = UDim.new(0, 4)
+gridPad.PaddingBottom = UDim.new(0, 4)
+gridPad.Parent = gridScroll
+
+local emptyBackpackLabel = Instance.new("TextLabel")
+emptyBackpackLabel.Size = UDim2.fromScale(1, 1)
+emptyBackpackLabel.BackgroundTransparency = 1
+emptyBackpackLabel.Font = Enum.Font.GothamMedium
+emptyBackpackLabel.Text = "Backpack kosong"
+emptyBackpackLabel.TextSize = 14
+emptyBackpackLabel.TextColor3 = Color3.fromRGB(165, 170, 180)
+emptyBackpackLabel.Visible = false
+emptyBackpackLabel.ZIndex = 22
+emptyBackpackLabel.Parent = backpackPanel
+
+local slotFrames = {}
+local hotbarTools = {}
+local hiddenTools = {}
+local characterConnections = {}
+local isBackpackOpen = false
+
+local function isMobileDevice(): boolean
+	local cam = workspace.CurrentCamera
+	local viewportX = cam and cam.ViewportSize.X or 1280
+	return (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) or viewportX < 850
+end
+
+local function updateResponsiveLayout()
+	local mobile = isMobileDevice()
+	local cam = workspace.CurrentCamera
+	local viewport = cam and cam.ViewportSize or Vector2.new(1280, 720)
+
+	local slotSize = mobile and CONFIG.SlotSizeMobile or CONFIG.SlotSizePC
+	local spacing = mobile and CONFIG.SlotSpacingMobile or CONFIG.SlotSpacingPC
+	local bottomOffset = mobile and -16 or -34
+
+	hotbarLayout.Padding = UDim.new(0, spacing)
+	hotbarContainer.Position = UDim2.new(0.5, 0, 1, bottomOffset)
+	hotbarContainer.Size = UDim2.new(1, -24, 0, slotSize + 14)
+
+	local visibleCount = 0
+	for i = 1, CONFIG.MaxSlots do
+		local slot = slotFrames[i]
+		if slot then
+			slot.Size = UDim2.fromOffset(slotSize, slotSize)
+			if slot.Visible then
+				visibleCount += 1
+			end
+		end
+	end
+
+	local maxAllowedWidth = mobile and (viewport.X * 0.58) or (viewport.X * 0.85)
+	local totalWidth = visibleCount * slotSize + math.max(0, visibleCount - 1) * spacing
+	if totalWidth > maxAllowedWidth and totalWidth > 0 then
+		hotbarScale.Scale = math.clamp(maxAllowedWidth / totalWidth, 0.55, 1)
+	else
+		hotbarScale.Scale = 1
+	end
+
+	local scaledSlotHeight = math.ceil(slotSize * hotbarScale.Scale)
+	backpackPanel.Position = UDim2.new(0.5, 0, 1, bottomOffset - scaledSlotHeight - 16)
+	gridLayout.CellSize = mobile and UDim2.fromOffset(50, 50) or UDim2.fromOffset(62, 62)
+
+	local topInset = GuiService.TopbarInset
+	local btnSize = mobile and 34 or 38
+	topLeftBtn.Size = UDim2.fromOffset(btnSize, btnSize)
+	if topInset.Height > 0 then
+		local posX = topInset.Min.X + 6
+		local posY = topInset.Min.Y + math.floor((topInset.Height - btnSize) * 0.5)
+		topLeftBtn.Position = UDim2.fromOffset(posX, posY)
+	else
+		topLeftBtn.Position = UDim2.fromOffset(mobile and 108 or 156, 10)
+	end
+end
+
+local function getToolQuantity(tool: Tool): number?
+	local attr = tool:GetAttribute("Amount") or tool:GetAttribute("Quantity") or tool:GetAttribute("Count")
+	if typeof(attr) == "number" and attr > 1 then
+		return attr
+	end
+	for _, name in ipairs({"Amount", "Quantity", "Count"}) do
+		local valObj = tool:FindFirstChild(name)
+		if valObj and (valObj:IsA("IntValue") or valObj:IsA("NumberValue")) and valObj.Value > 1 then
+			return valObj.Value
+		end
+	end
+	return nil
+end
+
+local function toggleEquip(tool: Tool?)
+	if not tool then
+		return
+	end
+	local character = player.Character
+	if not character then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+
+	if tool.Parent == character then
+		humanoid:UnequipTools()
+	else
+		humanoid:EquipTool(tool)
+	end
+end
+
+local refreshAll
+
+local function removeFromHotbar(index: number)
+	local tool = hotbarTools[index]
+	if not tool then
+		return
+	end
+	local character = player.Character
+	if character and tool.Parent == character then
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid:UnequipTools()
+		end
+	end
+	hiddenTools[tool] = true
+	table.remove(hotbarTools, index)
+	refreshAll()
+end
+
+local function moveToHotbar(tool: Tool)
+	hiddenTools[tool] = nil
+	local alreadyInHotbar = false
+	for _, t in ipairs(hotbarTools) do
+		if t == tool then
+			alreadyInHotbar = true
+			break
+		end
+	end
+	if not alreadyInHotbar then
+		if #hotbarTools >= CONFIG.MaxSlots then
+			local removed = table.remove(hotbarTools, CONFIG.MaxSlots)
+			if removed then
+				hiddenTools[removed] = true
+			end
+		end
+		table.insert(hotbarTools, tool)
+	end
+	refreshAll()
+end
+
+local function createSlotUI(index: number)
+	local slotBtn = Instance.new("TextButton")
+	slotBtn.Name = "Slot_" .. index
+	slotBtn.LayoutOrder = index
+	slotBtn.Size = UDim2.fromOffset(CONFIG.SlotSizePC, CONFIG.SlotSizePC)
+	slotBtn.BackgroundColor3 = CONFIG.BgColor
+	slotBtn.BackgroundTransparency = CONFIG.BgTransparency
+	slotBtn.AutoButtonColor = false
+	slotBtn.Text = ""
+	slotBtn.Visible = CONFIG.ShowEmptySlots
+	slotBtn.Parent = hotbarContainer
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, CONFIG.CornerRadius)
+	corner.Parent = slotBtn
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "BorderStroke"
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = CONFIG.StrokeDefaultColor
+	stroke.Thickness = CONFIG.StrokeDefaultThickness
+	stroke.Transparency = 0.15
+	stroke.Parent = slotBtn
+
+	local scale = Instance.new("UIScale")
+	scale.Name = "PopScale"
+	scale.Scale = 1
+	scale.Parent = slotBtn
+
+	local keyLabel = Instance.new("TextLabel")
+	keyLabel.Name = "KeyNumber"
+	keyLabel.BackgroundTransparency = 1
+	keyLabel.Position = UDim2.new(0, 0, 0, 2)
+	keyLabel.Size = UDim2.new(1, 0, 0, 14)
+	keyLabel.Font = Enum.Font.FredokaOne
+	keyLabel.Text = index == 10 and "0" or tostring(index)
+	keyLabel.TextSize = 12
+	keyLabel.TextColor3 = Color3.fromRGB(235, 238, 245)
+	keyLabel.ZIndex = 3
+	keyLabel.Parent = slotBtn
+
+	local keyOutline = Instance.new("UIStroke")
+	keyOutline.Color = Color3.fromRGB(0, 0, 0)
+	keyOutline.Thickness = 1.5
+	keyOutline.Parent = keyLabel
+
+	local icon = Instance.new("ImageLabel")
+	icon.Name = "ToolIcon"
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.new(0.5, 0, 0.54, 0)
+	icon.Size = UDim2.fromScale(0.65, 0.65)
+	icon.BackgroundTransparency = 1
+	icon.ScaleType = Enum.ScaleType.Fit
+	icon.Visible = false
+	icon.ZIndex = 2
+	icon.Parent = slotBtn
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Name = "ToolName"
+	nameLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	nameLabel.Position = UDim2.new(0.5, 0, 0.56, 0)
+	nameLabel.Size = UDim2.new(1, -8, 0.62, 0)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Font = Enum.Font.GothamBold
+	nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	nameLabel.TextWrapped = true
+	nameLabel.TextScaled = true
+	nameLabel.ZIndex = 2
+	nameLabel.Parent = slotBtn
+
+	local textConstraint = Instance.new("UITextSizeConstraint")
+	textConstraint.MaxTextSize = 13
+	textConstraint.MinTextSize = 7
+	textConstraint.Parent = nameLabel
+
+	local nameOutline = Instance.new("UIStroke")
+	nameOutline.Color = Color3.fromRGB(0, 0, 0)
+	nameOutline.Thickness = 1.5
+	nameOutline.Parent = nameLabel
+
+	local qtyLabel = Instance.new("TextLabel")
+	qtyLabel.Name = "Quantity"
+	qtyLabel.AnchorPoint = Vector2.new(1, 1)
+	qtyLabel.Position = UDim2.new(1, -4, 1, -2)
+	qtyLabel.Size = UDim2.new(0.6, 0, 0, 15)
+	qtyLabel.BackgroundTransparency = 1
+	qtyLabel.Font = Enum.Font.FredokaOne
+	qtyLabel.TextColor3 = Color3.fromRGB(255, 225, 90)
+	qtyLabel.TextXAlignment = Enum.TextXAlignment.Right
+	qtyLabel.TextSize = 12
+	qtyLabel.Visible = false
+	qtyLabel.ZIndex = 4
+	qtyLabel.Parent = slotBtn
+
+	local qtyOutline = Instance.new("UIStroke")
+	qtyOutline.Color = Color3.fromRGB(0, 0, 0)
+	qtyOutline.Thickness = 1.5
+	qtyOutline.Parent = qtyLabel
+
+	local removeBtn = Instance.new("TextButton")
+	removeBtn.Name = "RemoveFromHotbar"
+	removeBtn.AnchorPoint = Vector2.new(1, 0)
+	removeBtn.Position = UDim2.new(1, -2, 0, 2)
+	removeBtn.Size = UDim2.fromOffset(16, 16)
+	removeBtn.BackgroundColor3 = Color3.fromRGB(215, 65, 65)
+	removeBtn.Font = Enum.Font.FredokaOne
+	removeBtn.Text = "-"
+	removeBtn.TextSize = 13
+	removeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	removeBtn.Visible = false
+	removeBtn.ZIndex = 6
+	removeBtn.Parent = slotBtn
+
+	local removeCorner = Instance.new("UICorner")
+	removeCorner.CornerRadius = UDim.new(1, 0)
+	removeCorner.Parent = removeBtn
+
+	removeBtn.MouseButton1Click:Connect(function()
+		removeFromHotbar(index)
+	end)
+
+	slotBtn.MouseButton1Click:Connect(function()
+		toggleEquip(hotbarTools[index])
+	end)
+
+	slotBtn.MouseEnter:Connect(function()
+		if hotbarTools[index] then
+			TweenService:Create(scale, TweenInfo.new(CONFIG.TweenTime), { Scale = 1.06 }):Play()
+		end
+	end)
+
+	slotBtn.MouseLeave:Connect(function()
+		local char = player.Character
+		local isEquipped = hotbarTools[index] and char and hotbarTools[index].Parent == char
+		TweenService:Create(scale, TweenInfo.new(CONFIG.TweenTime), {
+			Scale = isEquipped and 1.05 or 1,
+		}):Play()
+	end)
+
+	return slotBtn
+end
+
+for i = 1, CONFIG.MaxSlots do
+	slotFrames[i] = createSlotUI(i)
+end
+
+local function createBackpackItemCard(tool: Tool, order: number)
+	local card = Instance.new("TextButton")
+	card.Name = "BagItem_" .. tool.Name
+	card.LayoutOrder = order
+	card.BackgroundColor3 = Color3.fromRGB(32, 35, 42)
+	card.BackgroundTransparency = 0.1
+	card.AutoButtonColor = false
+	card.Text = ""
+	card.ZIndex = 22
+	card.Parent = gridScroll
+
+	local cardCorner = Instance.new("UICorner")
+	cardCorner.CornerRadius = UDim.new(0, 8)
+	cardCorner.Parent = card
+
+	local cardStroke = Instance.new("UIStroke")
+	cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	cardStroke.Color = Color3.fromRGB(68, 72, 82)
+	cardStroke.Thickness = 1.6
+	cardStroke.Parent = card
+
+	if tool.TextureId ~= "" then
+		local icon = Instance.new("ImageLabel")
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Size = UDim2.fromScale(0.68, 0.68)
+		icon.BackgroundTransparency = 1
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.Image = tool.TextureId
+		icon.ZIndex = 23
+		icon.Parent = card
+	else
+		local lbl = Instance.new("TextLabel")
+		lbl.AnchorPoint = Vector2.new(0.5, 0.5)
+		lbl.Position = UDim2.fromScale(0.5, 0.5)
+		lbl.Size = UDim2.new(1, -8, 0.72, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBold
+		lbl.Text = tool.Name
+		lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		lbl.TextWrapped = true
+		lbl.TextScaled = true
+		lbl.ZIndex = 23
+		lbl.Parent = card
+
+		local constraint = Instance.new("UITextSizeConstraint")
+		constraint.MaxTextSize = 12
+		constraint.MinTextSize = 7
+		constraint.Parent = lbl
+
+		local lblOutline = Instance.new("UIStroke")
+		lblOutline.Color = Color3.fromRGB(0, 0, 0)
+		lblOutline.Thickness = 1.5
+		lblOutline.Parent = lbl
+	end
+
+	local qty = getToolQuantity(tool)
+	if qty then
+		local qtyLbl = Instance.new("TextLabel")
+		qtyLbl.AnchorPoint = Vector2.new(1, 1)
+		qtyLbl.Position = UDim2.new(1, -4, 1, -2)
+		qtyLbl.Size = UDim2.new(0.6, 0, 0, 15)
+		qtyLbl.BackgroundTransparency = 1
+		qtyLbl.Font = Enum.Font.FredokaOne
+		qtyLbl.Text = "x" .. tostring(qty)
+		qtyLbl.TextSize = 12
+		qtyLbl.TextColor3 = Color3.fromRGB(255, 225, 90)
+		qtyLbl.TextXAlignment = Enum.TextXAlignment.Right
+		qtyLbl.ZIndex = 24
+		qtyLbl.Parent = card
+
+		local qtyOutline = Instance.new("UIStroke")
+		qtyOutline.Color = Color3.fromRGB(0, 0, 0)
+		qtyOutline.Thickness = 1.5
+		qtyOutline.Parent = qtyLbl
+	end
+
+	card.MouseButton1Click:Connect(function()
+		moveToHotbar(tool)
